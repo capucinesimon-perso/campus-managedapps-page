@@ -10,6 +10,8 @@
   - `licorne`
 - A scoreboard is included in the page.
 
+The castle and house crests in `assets` are reconstructed from saved captures of the live quiz. They are served locally because the original asset host requires sign-in. The standalone page does not include the Managed Apps account menu.
+
 ## Data audit findings
 
 - Original runtime app URL:

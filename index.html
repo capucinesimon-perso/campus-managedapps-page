@@ -6,363 +6,424 @@
   <title>Winter Live Choixpeau Quiz</title>
   <style>
     :root {
-      --bg-900: #050814;
-      --bg-800: #070b18;
-      --overlay-1: rgba(5, 8, 20, 0.55);
-      --overlay-2: rgba(5, 8, 20, 0.85);
-      --gold-100: #f6ead2;
-      --gold-200: #f6dfa8;
-      --gold-300: #e8c27a;
-      --text-soft: #f3ebdd;
-      --chip-bg: rgba(0, 0, 0, 0.55);
-      --chip-bg-hover: rgba(0, 0, 0, 0.7);
+      --night: #070a16;
+      --gold: #ecc578;
+      --cream: #f2e8d5;
+      --gold-line: rgb(236 197 120 / .38);
+      --button-bg: rgb(0 0 0 / .60);
+      --display: Georgia, "Times New Roman", serif;
+      --shell-height: 48px;
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
-      min-height: 100vh;
-      font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
-      color: var(--text-soft);
-      background: var(--bg-800);
-      overflow-x: hidden;
+      font: 16px/1.5 "Segoe UI", Arial, sans-serif;
+      color: var(--cream);
+      background: var(--night);
     }
 
-    .page {
-      position: relative;
-      min-height: 100vh;
+    .appbar {
+      height: var(--shell-height);
       display: flex;
-      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 0 16px;
+      background: #fdfcfb;
+      color: #635c57;
+      font-size: 14px;
+    }
+
+    .app-home { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; }
+    .appbar-separator { height: 16px; border-left: 1px solid #e8e4e1; }
+
+    .page {
+      height: calc(100vh - var(--shell-height));
+      height: calc(100dvh - var(--shell-height));
+      overflow: auto;
+      scroll-behavior: auto;
       isolation: isolate;
     }
 
-    .bg {
-      position: fixed;
-      inset: 0;
-      z-index: -2;
-      background:
-        radial-gradient(ellipse at center, var(--overlay-1) 0%, var(--overlay-2) 70%),
-        linear-gradient(to top, var(--bg-900), transparent 40%),
-        url("https://apps-da782e732d19424eafca50b883977eb7.pp.us-il301.gateway.prod.island.powerplatformusercontent.com/assets/fond-chateau-3iFH3Kzs.webp") center top / cover no-repeat,
-        linear-gradient(180deg, #0b1329, #050814);
-    }
-
-    .content {
-      width: min(1120px, 100%);
-      margin: 0 auto;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      flex: 1;
+    .bg { position: sticky; top: 0; height: 0; z-index: -1; pointer-events: none; }
+    .bg::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: calc(100vh - var(--shell-height));
+      height: calc(100dvh - var(--shell-height));
+      background: var(--night) url("assets/chateau.webp") center top / cover no-repeat;
     }
 
     .topbar {
       display: flex;
-      justify-content: center;
       align-items: center;
-      margin-top: 6px;
-      margin-bottom: 12px;
-      color: var(--gold-300);
-      font-size: 15px;
-      letter-spacing: 0.04em;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 24px 32px 0;
     }
 
-    .halo-outer,
-    .halo-inner {
+    .brand {
+      color: var(--gold);
+      font: 13px/1.25 var(--display);
+      letter-spacing: .3em;
+      text-transform: uppercase;
+    }
+
+    .nav {
+      display: inline-flex;
+      flex: none;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--gold-line);
+      border-radius: 999px;
+      background: var(--button-bg);
+    }
+
+    .nav button {
+      padding: 5px 12px;
+      min-height: 32px;
+      border-radius: 999px;
+      font-size: 14px;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .nav button:hover { background: rgb(236 197 120 / .14); }
+    .nav button[aria-current="page"] { color: #171109; background: var(--gold); }
+
+    .crests {
+      position: relative;
+      width: min(356px, 80vw);
+      aspect-ratio: 356 / 456;
+      margin: 0 auto 16px;
+    }
+
+    .crests::before,
+    .crests::after {
+      content: "";
       position: absolute;
       left: 50%;
       top: 50%;
-      transform: translate(-50%, -50%);
-      border-radius: 999px;
-      pointer-events: none;
-      border: 1px solid rgba(232, 194, 122, 0.38);
-      z-index: -1;
+      translate: -50% -50%;
+      width: 81%;
+      aspect-ratio: 1;
+      border: 1px solid rgb(236 197 120 / .25);
+      border-radius: 50%;
     }
 
-    .halo-outer { width: 18rem; height: 18rem; }
-    .halo-inner {
-      width: 11rem;
-      height: 11rem;
-      border-color: rgba(232, 194, 122, 0.2);
+    .crests::after { width: 50%; border-color: rgb(236 197 120 / .14); }
+
+    .crests img, .crests .spark { position: absolute; z-index: 1; }
+    .crests img { width: 30%; height: auto; }
+    .crests .hippogriffe { top: 0; left: 35%; }
+    .crests .licorne { top: 29%; left: 0; }
+    .crests .centaure { top: 29%; right: 0; }
+    .crests .chouette { bottom: 0; left: 35%; }
+    .crests .spark { top: 50%; left: 50%; translate: -50% -50%; width: 6%; opacity: .63; }
+
+    .spark {
+      display: block;
+      width: 12px;
+      aspect-ratio: 1;
+      background: var(--gold);
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
     }
+
+    .ornament {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: min(216px, 100%);
+      margin: 0 auto;
+    }
+
+    .ornament::before, .ornament::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgb(236 197 120 / .65));
+    }
+    .ornament::after { transform: scaleX(-1); }
 
     .screen {
-      display: none;
-      flex: 1;
-      align-items: center;
-      justify-content: center;
+      margin: 0 auto;
+      padding: 32px 24px 56px;
       text-align: center;
-      padding: 24px 24px 40px;
+      animation: enter 200ms ease-out;
     }
-    .screen.active { display: flex; flex-direction: column; }
+
+    @keyframes enter { from { opacity: 0; } to { opacity: 1; } }
+
+    #screen-intro { padding-top: 22px; }
+    #screen-intro .ornament { margin-top: 16px; }
+    #screen-intro .headline {
+      color: var(--gold);
+      font-size: clamp(38px, 6vw, 60px);
+    }
 
     .headline {
-      margin: 8px 0 12px;
-      color: var(--gold-300);
-      font-size: clamp(42px, 7vw, 64px);
-      font-weight: 400;
-      line-height: 1.15;
+      margin: 0;
+      font: 400 clamp(32px, 5vw, 48px)/1.25 var(--display);
       text-wrap: balance;
     }
 
-    .subtitle {
-      margin: 0 0 28px;
-      max-width: 580px;
-      font-size: 17px;
-      line-height: 1.6;
-      color: var(--text-soft);
+    .subtitle { margin: 24px 0 32px; }
+    #screen-quiz .headline { max-width: 528px; margin: 42px auto 30px; }
+
+    .progress-label {
+      margin: 0 0 11px;
+      color: var(--gold);
+      font: 16px/20px var(--display);
+      letter-spacing: .18em;
     }
 
-    .progress {
-      margin-bottom: 16px;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      color: var(--gold-300);
-      font-size: 12px;
+    .progress-track {
+      width: min(320px, 100%);
+      height: 4px;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgb(242 232 213 / .16);
+    }
+
+    .progress-track span {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--gold);
+      transition: width 180ms ease;
     }
 
     .options {
-      width: min(740px, 100%);
+      width: min(528px, 100%);
+      margin: 32px auto 0;
       display: grid;
       gap: 12px;
     }
 
-    button {
-      border: none;
-      font: inherit;
-      color: inherit;
-      background: none;
-      cursor: pointer;
+    button { border: 0; font: inherit; color: inherit; background: none; cursor: pointer; }
+    :is(button, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    h1[tabindex="-1"]:focus { outline: none; }
+
+    .btn-primary, .btn-option, .btn-linkish {
+      border: 1px solid var(--gold-line);
+      border-radius: 8px;
+      background: var(--button-bg);
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
     }
 
     .btn-primary {
-      min-height: 48px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      border: 1px solid var(--gold-300);
-      background: rgba(0, 0, 0, 0.5);
-      color: var(--gold-200);
+      min-height: 56px;
+      border-color: rgb(236 197 120 / .70);
       padding: 12px 32px;
-      font-size: 18px;
-      box-shadow: 0 0 24px rgba(232, 194, 122, 0.25);
+      color: var(--gold);
+      font: 22px/1.4 var(--display);
+      box-shadow: 0 0 28px rgb(236 197 120 / .16);
       backdrop-filter: blur(2px);
-      transition: 150ms ease;
     }
-
-    .btn-primary:hover {
-      background: var(--gold-300);
-      color: #1a1206;
-    }
+    .btn-primary:hover { background: var(--gold); color: #171109; }
 
     .btn-option {
       min-height: 56px;
-      border-radius: 8px;
-      border: 1px solid rgba(232, 194, 122, 0.6);
-      background: var(--chip-bg);
-      color: var(--text-soft);
       text-align: left;
       padding: 14px 20px;
-      font-size: 16px;
-      line-height: 1.35;
-      transition: 120ms ease;
+      line-height: 1.5;
+      backdrop-filter: blur(2px);
     }
 
-    .btn-option:hover {
-      border-color: var(--gold-300);
-      background: var(--chip-bg-hover);
-    }
-
-    .result-tag {
-      font-size: 19px;
-      margin: 0;
+    .btn-option:hover, .btn-linkish:hover { border-color: var(--gold); background: rgb(0 0 0 / .75); }
+    .result-tag { font-size: 18px; margin: 0 0 12px; }
+    .result-crest {
+      display: block;
+      width: min(264px, 64vw);
+      aspect-ratio: 264 / 463;
+      object-fit: contain;
+      margin: 16px auto;
+      filter: drop-shadow(0 0 32px rgb(236 197 120 / .13));
     }
 
     .result-house {
-      margin: 10px 0 12px;
-      color: var(--gold-300);
-      font-size: clamp(48px, 9vw, 82px);
-      letter-spacing: 0.02em;
+      margin: 0;
+      color: var(--gold);
+      font: 400 clamp(32px, 8vw, 72px)/1.08 var(--display);
       text-transform: uppercase;
-      font-weight: 400;
     }
 
     .result-claim {
-      color: var(--gold-200);
-      margin-bottom: 8px;
-      font-size: 20px;
+      margin: 0 0 18px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .26em;
+      text-transform: uppercase;
     }
 
+    .result-motto { margin: 20px 0 10px; color: var(--gold); font: italic 22px/1.4 var(--display); }
+
     .result-copy {
-      max-width: 720px;
-      margin: 0 auto 22px;
-      color: var(--text-soft);
-      line-height: 1.6;
-      font-size: 16px;
+      max-width: 528px;
+      margin: 0 auto 28px;
     }
 
     .actions {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      width: min(420px, 100%);
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
     .btn-linkish {
       min-height: 44px;
-      border-radius: 8px;
-      border: 1px solid rgba(232, 194, 122, 0.35);
-      color: var(--text-soft);
-      background: rgba(0, 0, 0, 0.35);
-      padding: 10px 14px;
-      text-decoration: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      padding: 10px 20px;
     }
 
-    .btn-linkish:hover { border-color: var(--gold-300); }
+    #screen-houses .ornament { margin-top: 24px; }
 
     .houses-grid {
-      margin-top: 22px;
-      width: min(980px, 100%);
+      margin: 32px auto 0;
+      max-width: 960px;
       display: grid;
-      gap: 12px;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 206px), 1fr));
     }
 
     .house-card {
-      border: 1px solid rgba(232, 194, 122, 0.45);
-      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--gold-line);
+      background: var(--button-bg);
       border-radius: 10px;
-      padding: 14px;
-      text-align: left;
+      padding: 20px 16px;
     }
 
-    .house-card h3 {
-      margin: 0 0 6px;
-      color: var(--gold-300);
-      font-size: 20px;
-      font-weight: 500;
+    .house-card img { width: 106px; height: 190px; object-fit: contain; }
+    .house-card h2 {
+      margin: 8px 0;
+      color: var(--gold);
+      font: 400 24px/1.25 var(--display);
     }
 
-    .house-card p {
-      margin: 0 0 8px;
-      font-size: 13px;
-      color: var(--gold-200);
-    }
-
-    .house-card small {
-      color: var(--text-soft);
-      line-height: 1.5;
-      display: block;
-    }
+    .house-card p { margin: 0 0 8px; color: var(--gold); font-size: 14px; }
 
     .counter-wrap {
-      width: min(980px, 100%);
-      margin-top: 14px;
-      border: 1px solid rgba(232, 194, 122, 0.4);
+      max-width: 960px;
+      margin: 16px auto 0;
+      border: 1px solid var(--gold-line);
       border-radius: 10px;
-      background: rgba(0, 0, 0, 0.38);
-      padding: 14px;
-      text-align: left;
+      background: var(--button-bg);
+      padding: 16px;
     }
 
-    .counter-wrap h4 {
-      margin: 0 0 10px;
-      color: var(--gold-300);
-      font-size: 16px;
-      font-weight: 500;
+    .counter-wrap h2 {
+      margin: 0 0 12px;
+      color: var(--gold);
+      font: 400 22px/1.4 var(--display);
     }
 
     .counter-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
       gap: 8px;
     }
 
     .counter-item {
-      border: 1px solid rgba(232, 194, 122, 0.35);
+      border: 1px solid var(--gold-line);
       border-radius: 8px;
       padding: 8px 10px;
-      background: rgba(0, 0, 0, 0.35);
     }
 
-    .counter-item span {
-      font-size: 13px;
-      color: var(--gold-200);
-      display: block;
-    }
-
-    .counter-item strong {
-      margin-top: 4px;
-      display: block;
-      color: var(--text-soft);
-      font-size: 22px;
-      line-height: 1;
-      font-weight: 600;
-    }
-
-    .counter-note {
-      margin-top: 10px;
-      font-size: 12px;
-      color: rgba(243, 235, 221, 0.82);
-    }
+    .counter-item span { display: block; color: var(--gold); font-size: 13px; }
+    .counter-item strong { display: block; font-size: 22px; }
+    .counter-note { margin: 10px 0 0; font-size: 12px; }
+    .counter-note a { color: var(--gold); }
 
     @media (max-width: 640px) {
-      .content { padding: 16px; }
-      .screen { padding: 14px 8px 28px; }
-      .subtitle { font-size: 15px; }
-      .result-copy { font-size: 15px; }
+      .topbar { padding: 16px 16px 0; }
+      .brand { font-size: 11px; letter-spacing: .2em; }
+      .nav button { padding-inline: 8px; font-size: 13px; }
+      .screen { padding: 28px 16px 40px; }
+      #screen-quiz .headline { margin: 32px auto 24px; }
+      .options { margin-top: 24px; }
+      .btn-option { padding-inline: 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .screen { animation: none; }
+      .nav button, .btn-primary, .btn-option, .btn-linkish, .progress-track span { transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="page">
-    <div class="bg"></div>
-    <div class="content">
-      <div class="topbar">Winter Live 2026</div>
+  <header class="appbar">
+    <button class="app-home" id="homeBtn" type="button" aria-label="Accueil">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 9.5 12 1.5l9.5 8v11a1 1 0 0 1-1 1H15v-7H9v7H3.5a1 1 0 0 1-1-1z" />
+      </svg>
+    </button>
+    <span class="appbar-separator" aria-hidden="true"></span>
+    <span>Winter Live Choixpeau Quiz</span>
+  </header>
+  <main class="page" id="page">
+    <div class="bg" aria-hidden="true"></div>
+    <header class="topbar">
+      <span class="brand">Winter Live 2026</span>
+      <nav class="nav" aria-label="Navigation principale">
+        <button id="quizNav" type="button" aria-current="page">Le quiz</button>
+        <button id="housesNav" type="button">Les maisons</button>
+      </nav>
+    </header>
 
-      <section id="screen-intro" class="screen active" aria-label="Quelle est votre maison ?">
-        <div class="halo-outer"></div>
-        <div class="halo-inner"></div>
-        <h1 class="headline">Quelle est votre maison&nbsp;?</h1>
-        <p class="subtitle">Six questions, quatre maisons, une seule vous ressemble.</p>
-        <button id="startBtn" class="btn-primary" type="button">Découvrir ma maison</button>
-      </section>
+    <section id="screen-intro" class="screen" aria-labelledby="introTitle">
+      <div class="crests" aria-hidden="true">
+        <img class="hippogriffe" src="assets/hippogriffe.webp" width="264" height="463" alt="">
+        <img class="licorne" src="assets/licorne.webp" width="107" height="190" alt="">
+        <img class="centaure" src="assets/centaure.webp" width="107" height="187" alt="">
+        <img class="chouette" src="assets/chouette.webp" width="107" height="190" alt="">
+        <span class="spark"></span>
+      </div>
+      <h1 class="headline" id="introTitle" tabindex="-1">Quelle est votre maison&nbsp;?</h1>
+      <div class="ornament" aria-hidden="true"><span class="spark"></span></div>
+      <p class="subtitle">Six questions, quatre maisons, une seule vous ressemble.</p>
+      <button id="startBtn" class="btn-primary" type="button">Découvrir ma maison</button>
+    </section>
 
-      <section id="screen-quiz" class="screen" aria-label="Le quiz">
-        <p class="progress" id="progress"></p>
-        <h1 class="headline" id="question"></h1>
-        <div class="options" id="options"></div>
-      </section>
+    <section id="screen-quiz" class="screen" aria-labelledby="question" hidden>
+      <p class="progress-label" id="progress" aria-live="polite"></p>
+      <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
+      <h1 class="headline" id="question" tabindex="-1"></h1>
+      <div class="ornament" aria-hidden="true"><span class="spark"></span></div>
+      <div class="options" id="options"></div>
+    </section>
 
-      <section id="screen-result" class="screen" aria-label="Votre maison">
-        <p class="result-tag">Votre maison</p>
-        <h1 class="result-house" id="resultHouse"></h1>
-        <p class="result-claim" id="resultClaim"></p>
-        <p class="result-copy" id="resultCopy"></p>
+    <section id="screen-result" class="screen" aria-labelledby="resultHouse" hidden>
+      <p class="result-tag">Votre maison</p>
+      <div class="ornament" aria-hidden="true"><span class="spark"></span></div>
+      <img class="result-crest" id="resultCrest" alt="">
+      <h1 class="result-house" id="resultHouse" tabindex="-1"></h1>
+      <p class="result-claim" id="resultClaim"></p>
+      <div class="ornament" aria-hidden="true"><span class="spark"></span></div>
+      <p class="result-motto" id="resultMotto"></p>
+      <p class="result-copy" id="resultCopy"></p>
+      <div class="actions">
+        <button id="showHousesBtn" class="btn-primary" type="button">Voir les quatre maisons</button>
+        <button id="restartBtn" class="btn-linkish" type="button">Refaire le quiz</button>
+      </div>
+    </section>
 
-        <div class="actions">
-          <button id="showHousesBtn" class="btn-primary" type="button">Voir les quatre maisons</button>
-          <button id="restartBtn" class="btn-linkish" type="button">Refaire le quiz</button>
-          <a class="btn-linkish" target="_blank" rel="noopener noreferrer" href="https://microsofteur.sharepoint.com/teams/Communicationinterne349/Lists/resultatsmaisons0b5b70">Ouvrir la liste SharePoint du compteur</a>
-        </div>
-
-        <div id="housesPanel" style="display:none; width:100%;">
-          <div class="houses-grid" id="housesGrid"></div>
-          <div class="counter-wrap">
-            <h4>Compteur des maisons</h4>
-            <div class="counter-grid" id="counterGrid"></div>
-            <div class="counter-note">Base SharePoint au 23/11/2026 + ajouts locaux sur ce navigateur.</div>
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
+    <section id="screen-houses" class="screen" aria-labelledby="housesTitle" hidden>
+      <h1 class="headline" id="housesTitle" tabindex="-1">Les quatre maisons</h1>
+      <div class="ornament" aria-hidden="true"><span class="spark"></span></div>
+      <div class="houses-grid" id="housesGrid"></div>
+      <div class="counter-wrap">
+        <h2>Compteur des maisons</h2>
+        <div class="counter-grid" id="counterGrid"></div>
+        <p class="counter-note">Base SharePoint au 23/11/2026 + ajouts locaux sur ce navigateur. <a target="_blank" rel="noopener noreferrer" href="https://microsofteur.sharepoint.com/teams/Communicationinterne349/Lists/resultatsmaisons0b5b70">Ouvrir la liste SharePoint du compteur</a></p>
+      </div>
+    </section>
+  </main>
 
   <script>
     const HOUSES = ["hippogriffe", "centaure", "chouette", "licorne"];
@@ -439,60 +500,66 @@
       {
         q: "Pour FY27, vous emportez…",
         options: [
-          { t: "Une ambition qui fait grandir tout le monde", h: "chouette" },
-          { t: "Un pari audacieux à tenter dès demain", h: "hippogriffe" },
-          { t: "Une boussole stratégique très nette", h: "centaure" },
-          { t: "Une narration capable d'embarquer l'entreprise", h: "licorne" }
+          { t: "L'audace", h: "hippogriffe" },
+          { t: "La curiosité", h: "licorne" },
+          { t: "L'équipe", h: "chouette" },
+          { t: "L'ambition", h: "centaure" }
         ]
       }
     ];
 
     const score = { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
     let idx = 0;
+    let activeScreen = "intro";
+    let quizScreen = "intro";
 
-    const intro = document.getElementById("screen-intro");
-    const quiz = document.getElementById("screen-quiz");
-    const result = document.getElementById("screen-result");
+    const page = document.getElementById("page");
+    const screens = Object.fromEntries(["intro", "quiz", "result", "houses"].map(
+      (name) => [name, document.getElementById(`screen-${name}`)]
+    ));
+    const quizNav = document.getElementById("quizNav");
+    const housesNav = document.getElementById("housesNav");
     const progressEl = document.getElementById("progress");
+    const progressFill = document.getElementById("progressFill");
     const questionEl = document.getElementById("question");
     const optionsEl = document.getElementById("options");
+    const resultCrest = document.getElementById("resultCrest");
     const resultHouseEl = document.getElementById("resultHouse");
     const resultClaimEl = document.getElementById("resultClaim");
+    const resultMottoEl = document.getElementById("resultMotto");
     const resultCopyEl = document.getElementById("resultCopy");
-    const housesPanel = document.getElementById("housesPanel");
     const housesGrid = document.getElementById("housesGrid");
     const counterGrid = document.getElementById("counterGrid");
+    const localAdds = getLocalAdds();
 
     function showScreen(name) {
-      intro.classList.remove("active");
-      quiz.classList.remove("active");
-      result.classList.remove("active");
-      if (name === "intro") intro.classList.add("active");
-      if (name === "quiz") quiz.classList.add("active");
-      if (name === "result") result.classList.add("active");
+      activeScreen = name;
+      if (name !== "houses") quizScreen = name;
+      for (const [key, screen] of Object.entries(screens)) screen.hidden = key !== name;
+      const current = name === "houses" ? housesNav : quizNav;
+      const other = name === "houses" ? quizNav : housesNav;
+      current.setAttribute("aria-current", "page");
+      other.removeAttribute("aria-current");
+      page.scrollTop = 0;
+      screens[name].querySelector("h1").focus({ preventScroll: true });
     }
 
     function getLocalAdds() {
+      const out = Object.fromEntries(HOUSES.map((house) => [house, 0]));
       try {
         const raw = localStorage.getItem("wl-choixpeau-counts");
-        if (!raw) return { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
         const parsed = JSON.parse(raw);
-        const out = {};
-        for (const h of HOUSES) out[h] = Number(parsed[h] || 0);
-        return out;
-      } catch {
-        return { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
-      }
-    }
-
-    function setLocalAdds(adds) {
-      localStorage.setItem("wl-choixpeau-counts", JSON.stringify(adds));
+        for (const h of HOUSES) {
+          const value = Number(parsed?.[h]);
+          if (Number.isSafeInteger(value) && value >= 0) out[h] = value;
+        }
+      } catch { /* Storage can be blocked or malformed. */ }
+      return out;
     }
 
     function mergedCounts() {
-      const adds = getLocalAdds();
       const out = {};
-      for (const h of HOUSES) out[h] = SHAREPOINT_BASELINE[h] + adds[h];
+      for (const h of HOUSES) out[h] = SHAREPOINT_BASELINE[h] + localAdds[h];
       return out;
     }
 
@@ -515,7 +582,8 @@
         const article = document.createElement("article");
         article.className = "house-card";
         article.innerHTML = `
-          <h3>${h}</h3>
+          <img src="assets/${h}.webp" width="106" height="190" alt="">
+          <h2>${h.charAt(0).toUpperCase() + h.slice(1)}</h2>
           <p>${d.claim} · ${d.motto}</p>
           <small>${d.text}</small>
         `;
@@ -527,6 +595,7 @@
     function renderQuestion() {
       const q = QUESTIONS[idx];
       progressEl.textContent = `Question ${idx + 1} / ${QUESTIONS.length}`;
+      progressFill.style.width = `${100 * (idx + 1) / QUESTIONS.length}%`;
       questionEl.textContent = q.q;
       optionsEl.innerHTML = "";
       q.options.forEach((opt) => {
@@ -535,10 +604,15 @@
         b.type = "button";
         b.textContent = opt.t;
         b.addEventListener("click", () => {
+          if (activeScreen !== "quiz" || !optionsEl.contains(b)) return;
           score[opt.h] += 1;
           idx += 1;
           if (idx >= QUESTIONS.length) finishQuiz();
-          else renderQuestion();
+          else {
+            renderQuestion();
+            page.scrollTop = 0;
+            questionEl.focus({ preventScroll: true });
+          }
         });
         optionsEl.appendChild(b);
       });
@@ -546,32 +620,43 @@
 
     function finishQuiz() {
       const winner = HOUSES.slice().sort((a, b) => score[b] - score[a])[0];
-      const localAdds = getLocalAdds();
       localAdds[winner] += 1;
-      setLocalAdds(localAdds);
+      try {
+        localStorage.setItem("wl-choixpeau-counts", JSON.stringify(localAdds));
+      } catch {
+        // The quiz and the in-page counter also work with storage blocked.
+      }
 
       const meta = HOUSE_DATA[winner];
+      resultCrest.src = `assets/${winner}.webp`;
       resultHouseEl.textContent = winner;
-      resultClaimEl.textContent = `${meta.claim} · ${meta.motto}`;
+      resultClaimEl.textContent = meta.claim;
+      resultMottoEl.textContent = meta.motto;
       resultCopyEl.textContent = meta.text;
-      renderHousesPanel();
       showScreen("result");
     }
 
     function resetQuiz() {
       for (const h of HOUSES) score[h] = 0;
       idx = 0;
-      housesPanel.style.display = "none";
-      showScreen("quiz");
       renderQuestion();
+      showScreen("quiz");
     }
 
+    function showHouses() {
+      if (activeScreen === "houses") return;
+      renderHousesPanel();
+      showScreen("houses");
+    }
+
+    document.getElementById("homeBtn").addEventListener("click", () => showScreen("intro"));
+    quizNav.addEventListener("click", () => {
+      if (activeScreen === "houses") showScreen(quizScreen);
+    });
+    housesNav.addEventListener("click", showHouses);
     document.getElementById("startBtn").addEventListener("click", resetQuiz);
     document.getElementById("restartBtn").addEventListener("click", resetQuiz);
-    document.getElementById("showHousesBtn").addEventListener("click", () => {
-      housesPanel.style.display = "block";
-      renderHousesPanel();
-    });
+    document.getElementById("showHousesBtn").addEventListener("click", showHouses);
   </script>
 </body>
 </html>
