@@ -1,404 +1,334 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/managedappsplayer/favicon.svg" />
-    <title>Apps</title>
-    <!--
-      Server-injected config. The production host template replaces the JSON
-      payload between the `__MANAGED_HOST_CONFIG__` comment fences with a real
-      object (cluster category, environment hints, etc.). Default is null so
-      the file stays syntactically valid in dev — `getServerConfig()` treats
-      null/missing as "no config" and callers fall back to client-side stubs.
-
-      The legacy `__MAAF_CONFIG__` fence below is kept for back-compat during the
-      rename rollout: the server injects BOTH, and `getServerConfig()` prefers
-      the new global and falls back to the old. Remove the legacy fence once the
-      server no longer emits it.
-    -->
-    <script>window.__MANAGED_HOST_CONFIG__ = {"clusterCategory":"firstrelease","clusterName":"prdcm301eus","version":"20261121.2"};</script>
-    <script>window.__MAAF_CONFIG__ = {"clusterCategory":"firstrelease","clusterName":"prdcm301eus","version":"20261121.2"};</script>
-    <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      /*
-        Light/dark is decided here, pre-paint, from the same `prefers-color-scheme`
-        signal that the React `useColorScheme()` hook uses — so the static loading
-        overlay, the body background, and the Fluent-themed error page all agree
-        with no flash. The background matches Fluent's `colorNeutralBackground1`
-        (the surface the error page and app chrome paint); the other values mirror
-        the Copilot Managed Runtime theme in src/theme.ts.
-      */
-      :root {
-        color-scheme: light;
-        --app-loading-bg: #ffffff;
-        --app-loading-fg: #1a1714;
-        --app-loading-text: #635c57;
-        --app-loading-bar-track: #e0dedb;
-        --app-loading-bar-fill: #6e625a;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          color-scheme: dark;
-          --app-loading-bg: #292929;
-          --app-loading-fg: #e8e0d8;
-          --app-loading-text: #a89e94;
-          --app-loading-bar-track: #524842;
-          --app-loading-bar-fill: #6e625a;
-        }
-      }
-      body {
-        font-family: system-ui, -apple-system, sans-serif;
-        background: var(--app-loading-bg);
-        color: var(--app-loading-fg);
-      }
-      #app-loading {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        /* Opaque backdrop — the app iframe (#app-container, z-index 0) can paint
-           before the host reports connected: a warm service-worker cache can
-           serve the runtime app early, and on the authoring route the iframe src
-           is set immediately while metadata/connections still load. Without a
-           background the not-yet-ready app bleeds through with the loading text
-           on top. The authoring route additionally dismisses this overlay the
-           moment its frame paints (see AppHostShell `appFrameReady`); this opaque
-           fill covers the runtime route — which has no frame-load signal — and
-           the brief gap before that dismissal. Matches the body / error-page
-           surface so there's no flash between phases. */
-        background: var(--app-loading-bg);
-        z-index: 1;
-      }
-      #app-loading .text {
-        font-size: 16px;
-        color: var(--app-loading-text);
-        margin-bottom: 12px;
-        /* Reserve a line so the bar doesn't shift when the localized text is
-           injected post-React. Empty in the pre-React paint (locale unknown). */
-        min-height: 20px;
-      }
-      #app-loading .bar {
-        width: 220px;
-        height: 2px;
-        background: var(--app-loading-bar-track);
-        border-radius: 1px;
-        overflow: hidden;
-      }
-      #app-loading .bar::after {
-        content: '';
-        display: block;
-        width: 40%;
-        height: 100%;
-        background: var(--app-loading-bar-fill);
-        border-radius: 1px;
-        animation: loading 1.5s ease-in-out infinite;
-      }
-      @keyframes loading {
-        0% { transform: translateX(-100%); }
-        50% { transform: translateX(150%); }
-        100% { transform: translateX(250%); }
-      }
-      #app-loading.hidden {
-        display: none;
-      }
-      /*
-        The app surface. The host runtime appends the app iframe here and renders
-        consent overlays within it (passed as `container` to loadApp). The player
-        owns this element's placement: it sits below the fixed header and the
-        (optional) enforcement banner via the CSS variables those set at
-        runtime — the host itself stays layout-agnostic. Status toasts are an
-        overlay (fixed, drawn over the top of this surface) so they don't shrink
-        it; the enforcement banner deliberately is not, because it can stay up
-        for the whole session and must not cover app content. Defined statically
-        so the preloader (which runs before React) can target it on warm loads.
-      */
-      #app-container {
-        position: fixed;
-        top: calc(var(--managed-apps-header-height, 0px) + var(--managed-apps-banner-height, 0px));
-        left: 0;
-        width: 100%;
-        height: calc(100% - var(--managed-apps-header-height, 0px) - var(--managed-apps-banner-height, 0px));
-        z-index: 0;
-      }
-    </style>
-    <script type="module" crossorigin src="https://preview.content.powerplatform.com/resource/managed-host/player/assets/main-DhCBNl7I.js"></script>
-  </head>
-  <body>
-    <!--
-      Loading indicator — hidden when the app connects. The `.text` is empty for
-      the pre-React paint (locale isn't known yet); `AppLoader` injects the
-      localized string once React owns the overlay.
-    -->
-    <div id="app-loading">
-      <div class="text"></div>
-      <div class="bar"></div>
-    </div>
-
-    <!--
-      React root — owns the fixed header/banner and the rest of the app chrome
-      (error page, toasts, DevCenter overlay). Placed BEFORE #app-container so
-      keyboard focus order follows the visual layout: Tab moves header/banner ->
-      main content, and Shift+Tab reverses it (Bug 38962962). Visual stacking is
-      unaffected because every surface sets an explicit z-index (header 500,
-      #app-loading 1, #app-container 0).
-    -->
-    <div id="app"></div>
-
-    <!-- App surface: the host appends the app iframe + consent overlays here.
-         Defined before the preloader script below so it can target it on warm
-         loads (getElementById('app-container')). -->
-    <div id="app-container"></div>
-
-    <!-- Preloader: compiled from src/preloader.ts -->
-    <script>"use strict";
-(() => {
-  // src/appFrameContract.ts
-  var APP_FRAME_PERMISSIONS = [
-    "geolocation",
-    "microphone",
-    "camera",
-    "fullscreen",
-    "clipboard-write"
-  ];
-  var APP_FRAME_SANDBOX = [
-    "allow-forms",
-    "allow-popups",
-    "allow-popups-to-escape-sandbox",
-    "allow-pointer-lock",
-    "allow-scripts",
-    "allow-same-origin",
-    "allow-modals",
-    "allow-downloads",
-    "allow-top-navigation-to-custom-protocols",
-    "allow-storage-access-by-user-activation"
-  ];
-  function applyAppFrameContract(iframe, appOrigin) {
-    iframe.setAttribute("sandbox", APP_FRAME_SANDBOX.join(" "));
-    iframe.allow = APP_FRAME_PERMISSIONS.map((feature) => `${feature} ${appOrigin}`).join("; ");
-  }
-
-  // src/debug/debugSettingsKeys.ts
-  var DEBUG_PARAM_KEYS = {
-    /**
-     * Latches developer mode on (`?ms_dev=true`, or the bare `?ms_dev`). The
-     * `#ms_dev` hash does the same thing and can be set at any point in the
-     * session — see `useDeveloperMode`.
-     */
-    dev: "ms_dev",
-    useGateway: "ms_useGateway",
-    requireBridge: "ms_requireBridge",
-    bypassCache: "ms_bypassCache",
-    forceSwUpdate: "ms_forceSwUpdate",
-    consoleLog: "ms_consoleLog",
-    verbose: "ms_verbose",
-    gatewayAlias: "ms_gatewayAlias",
-    // Player input key. The player forwards this onto the loader iframe / SW URLs
-    // as the gateway-facing `?version=` param (see useRuntimeHost).
-    version: "ms_version",
-    // Not a URL param: this is the localStorage key for the Cowork bearer token,
-    // which is deliberately kept out of the query string. See debugLocalSettings.ts.
-    coworkToken: "ms_cowork_token"
-  };
-
-  // src/storage/webStorage.ts
-  var PROBE_KEY = "__maaf_storage_probe__";
-  function getNativeStorage(kind) {
-    try {
-      return kind === "local" ? window.localStorage : window.sessionStorage;
-    } catch {
-      return void 0;
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Winter Live - Choixpeau Quiz</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("scoutTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+      --cp-card-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
     }
-  }
-  function resolveStorage(kind) {
-    try {
-      const storage = getNativeStorage(kind);
-      if (!storage) return void 0;
-      storage.setItem(PROBE_KEY, "1");
-      storage.removeItem(PROBE_KEY);
-      return storage;
-    } catch {
-      return void 0;
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+      --cp-card-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
     }
-  }
-  function createWebStorage(kind) {
-    const storage = resolveStorage(kind);
-    const removeItem = (key, options) => {
-      const target = options?.requirePersistence ? getNativeStorage(kind) : storage;
-      if (options?.requirePersistence && !target) {
-        throw new Error("Persistent browser cache is unavailable.");
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--cp-bg);
+      color: var(--cp-text);
+      font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.4;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+    .card {
+      background: var(--cp-surface);
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      box-shadow: var(--cp-card-shadow);
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    .muted { color: var(--cp-text-muted); margin: 0 0 20px; }
+    .small { color: var(--cp-text-soft); font-size: 13px; }
+    .question { font-size: 22px; margin: 0 0 12px; }
+    .options { display: grid; gap: 8px; }
+    button {
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      background: var(--cp-surface);
+      color: var(--cp-text);
+      padding: 12px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+    .primary {
+      background: var(--cp-accent);
+      color: var(--cp-accent-fg);
+      border-color: var(--cp-accent);
+      text-align: center;
+      font-weight: 600;
+    }
+    .primary:hover { background: var(--cp-accent-hover); border-color: var(--cp-accent-hover); }
+    .counter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .counter-item {
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      padding: 10px 12px;
+      background: var(--cp-surface-soft);
+    }
+    .counter-item strong { font-size: 20px; display: block; margin-top: 2px; }
+    .pill {
+      display: inline-block;
+      margin-top: 4px;
+      border: 1px solid var(--cp-border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      background: var(--cp-surface-soft);
+    }
+    a { color: var(--cp-link); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card" id="intro">
+      <h1>Winter Live - Choixpeau Quiz</h1>
+      <p class="muted">Version migrée en HTML simple (GitHub Pages).</p>
+      <p>Réponds aux questions et découvre ta maison : <strong>hippogriffe</strong>, <strong>centaure</strong>, <strong>chouette</strong> ou <strong>licorne</strong>.</p>
+      <button class="primary" id="startBtn" type="button">Commencer le quiz</button>
+      <p class="small" style="margin-top: 10px;">Migration v1: le quiz est autonome. Le compteur SharePoint reste consultable via le lien ci-dessous.</p>
+    </section>
+
+    <section class="card hidden" id="quizCard">
+      <p class="small" id="progress"></p>
+      <h2 class="question" id="questionText"></h2>
+      <div class="options" id="options"></div>
+    </section>
+
+    <section class="card hidden" id="resultCard">
+      <h2 style="margin-top: 0;">Ton résultat</h2>
+      <p class="small">Le Choixpeau t'envoie dans la maison :</p>
+      <p style="font-size: 30px; margin: 0;"><strong id="winner"></strong></p>
+      <span class="pill" id="explain"></span>
+      <div style="margin-top: 16px; display: grid; gap: 8px;">
+        <button class="primary" type="button" id="restartBtn">Recommencer</button>
+        <a id="sharepointLink" href="https://microsofteur.sharepoint.com/teams/Communicationinterne349/Lists/resultatsmaisons0b5b70" target="_blank" rel="noopener noreferrer">Ouvrir la liste SharePoint du compteur</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top: 0;">Compteur des maisons</h2>
+      <div class="counter-grid" id="counterGrid"></div>
+      <p class="small" id="counterNote"></p>
+    </section>
+  </main>
+
+  <script>
+    const HOUSES = ["hippogriffe", "centaure", "chouette", "licorne"];
+    const SHAREPOINT_BASELINE = {
+      hippogriffe: 1,
+      centaure: 3,
+      chouette: 3,
+      licorne: 0
+    };
+    const HOUSE_BLURBS = {
+      hippogriffe: "Esprit d'initiative, panache et pragmatisme.",
+      centaure: "Vision stratégique, curiosité et finesse d'analyse.",
+      chouette: "Sagesse, fiabilité et sens de la transmission.",
+      licorne: "Créativité, empathie et audace positive."
+    };
+    const QUESTIONS = [
+      {
+        q: "Dans un projet urgent, ton premier réflexe ?",
+        options: [
+          { label: "Je pars en éclaireur pour débloquer vite.", house: "hippogriffe" },
+          { label: "Je cadre les enjeux et les priorités.", house: "centaure" },
+          { label: "Je sécurise le plan et les risques.", house: "chouette" },
+          { label: "Je propose un angle original qui embarque tout le monde.", house: "licorne" }
+        ]
+      },
+      {
+        q: "En réunion, tu es surtout...",
+        options: [
+          { label: "Le moteur qui fait avancer les décisions.", house: "hippogriffe" },
+          { label: "La boussole qui relie vision et exécution.", house: "centaure" },
+          { label: "La mémoire du groupe et la voix du bon sens.", house: "chouette" },
+          { label: "L'étincelle qui ouvre de nouvelles pistes.", house: "licorne" }
+        ]
+      },
+      {
+        q: "Ton super-pouvoir préféré ?",
+        options: [
+          { label: "Garder mon sang-froid dans l'action.", house: "hippogriffe" },
+          { label: "Voir les tendances avant les autres.", house: "centaure" },
+          { label: "Structurer un sujet complexe simplement.", house: "chouette" },
+          { label: "Transformer une contrainte en idée forte.", house: "licorne" }
+        ]
+      },
+      {
+        q: "Le format qui te ressemble le plus ?",
+        options: [
+          { label: "Un plan d'attaque concret.", house: "hippogriffe" },
+          { label: "Une note d'orientation claire.", house: "centaure" },
+          { label: "Un guide pratique fiable.", house: "chouette" },
+          { label: "Un storytelling qui inspire.", house: "licorne" }
+        ]
+      },
+      {
+        q: "Quand il faut arbitrer, tu privilégies...",
+        options: [
+          { label: "L'impact immédiat.", house: "hippogriffe" },
+          { label: "La cohérence long terme.", house: "centaure" },
+          { label: "La robustesse de la solution.", house: "chouette" },
+          { label: "L'adhésion collective.", house: "licorne" }
+        ]
       }
+    ];
+
+    const score = { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
+    let questionIndex = 0;
+
+    const intro = document.getElementById("intro");
+    const quizCard = document.getElementById("quizCard");
+    const resultCard = document.getElementById("resultCard");
+    const progressEl = document.getElementById("progress");
+    const questionTextEl = document.getElementById("questionText");
+    const optionsEl = document.getElementById("options");
+    const winnerEl = document.getElementById("winner");
+    const explainEl = document.getElementById("explain");
+    const counterGrid = document.getElementById("counterGrid");
+    const counterNote = document.getElementById("counterNote");
+
+    function getLocalAdds() {
       try {
-        target?.removeItem(key);
+        const raw = localStorage.getItem("wl-choixpeau-counts");
+        if (!raw) return { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
+        const parsed = JSON.parse(raw);
+        const out = {};
+        for (const h of HOUSES) out[h] = Number(parsed[h] || 0);
+        return out;
       } catch {
-        if (options?.requirePersistence) {
-          throw new Error("Persistent browser cache eviction failed.");
-        }
+        return { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
       }
-    };
-    const getItem = (key) => {
-      try {
-        return storage?.getItem(key) ?? void 0;
-      } catch {
-        return void 0;
-      }
-    };
-    return {
-      available: storage !== void 0,
-      getItem,
-      removeItem,
-      setItem(key, value) {
-        if (!storage) return false;
-        try {
-          storage.setItem(key, value);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      getJson(key, validate) {
-        const raw = getItem(key);
-        if (raw === void 0) return void 0;
-        let parsed;
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          removeItem(key);
-          return void 0;
-        }
-        if (validate && !validate(parsed)) {
-          removeItem(key);
-          return void 0;
-        }
-        return parsed;
-      },
-      setJson(key, value) {
-        let serialized;
-        try {
-          serialized = JSON.stringify(value);
-        } catch {
-          return false;
-        }
-        return this.setItem(key, serialized);
-      },
-      removeByPrefix(prefix) {
-        if (!storage) return 0;
-        let removed = 0;
-        try {
-          for (let i = storage.length - 1; i >= 0; i--) {
-            const key = storage.key(i);
-            if (key?.startsWith(prefix)) {
-              storage.removeItem(key);
-              removed++;
-            }
-          }
-        } catch {
-        }
-        return removed;
-      }
-    };
-  }
-  var instances = /* @__PURE__ */ new Map();
-  function getWebStorage(kind) {
-    let instance = instances.get(kind);
-    if (!instance) {
-      instance = createWebStorage(kind);
-      instances.set(kind, instance);
     }
-    return instance;
-  }
 
-  // src/utils/preloadCache.ts
-  var CacheVersion = 1;
-  var PreloadCacheTtlMs = 7 * 24 * 60 * 60 * 1e3;
-  var MODERN_APP_ROUTE = /^\/apps\/([^/]+)\/?$/;
-  var DEV_APP_ID = "dev";
-  function cacheKey(appId) {
-    return `maaf:preload:${appId}`;
-  }
-  function parsePreloadRoute(pathname) {
-    const match = MODERN_APP_ROUTE.exec(pathname);
-    if (!match) return void 0;
-    const appId = match[1];
-    return appId === DEV_APP_ID ? void 0 : appId;
-  }
-  function readPreloadCache(appId) {
-    const storage = getWebStorage("local");
-    const key = cacheKey(appId);
-    const entry = storage.getJson(
-      key,
-      (value) => typeof value === "object" && value !== null && typeof value.loaderUrl === "string" && value.v === CacheVersion
-    );
-    if (!entry) return void 0;
-    if (!(entry.exp > Date.now())) {
-      storage.removeItem(key);
-      return void 0;
+    function setLocalAdds(adds) {
+      localStorage.setItem("wl-choixpeau-counts", JSON.stringify(adds));
     }
-    return entry.loaderUrl;
-  }
 
-  // src/utils/searchParams.ts
-  function getParam(search, key) {
-    const exact = search.get(key);
-    if (exact !== null) return exact;
-    const lowerKey = key.toLowerCase();
-    for (const [name, value] of search) {
-      if (name.toLowerCase() === lowerKey) return value;
+    function getMergedCounts() {
+      const adds = getLocalAdds();
+      const out = {};
+      for (const h of HOUSES) out[h] = SHAREPOINT_BASELINE[h] + adds[h];
+      return out;
     }
-    return null;
-  }
 
-  // src/preloader.ts
-  (function() {
-    const appId = parsePreloadRoute(location.pathname);
-    if (!appId) return;
-    const searchParams = new URLSearchParams(location.search);
-    if (getParam(searchParams, DEBUG_PARAM_KEYS.useGateway) !== null || getParam(searchParams, DEBUG_PARAM_KEYS.bypassCache) !== null || getParam(searchParams, DEBUG_PARAM_KEYS.version) !== null) {
-      return;
-    }
-    const loaderUrl = readPreloadCache(appId);
-    if (!loaderUrl) return;
-    const iframeOrigin = new URL(loaderUrl).origin;
-    const stale = document.querySelectorAll("iframe[data-maaf-loader]");
-    for (let i = 0; i < stale.length; i++) stale[i].remove();
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("data-maaf-loader", "");
-    applyAppFrameContract(iframe, iframeOrigin);
-    iframe.src = loaderUrl;
-    iframe.title = `App: ${appId}`;
-    iframe.style.cssText = "position:absolute;top:0;left:0;width:100%;height:100%;border:none;";
-    (document.getElementById("app-container") || document.body).appendChild(iframe);
-    const messages = [];
-    const captureHandler = (event) => {
-      if (event.origin === iframeOrigin) {
-        messages.push(event);
+    function renderCounters() {
+      const counts = getMergedCounts();
+      const rows = [...HOUSES].sort((a, b) => counts[b] - counts[a]);
+      counterGrid.innerHTML = "";
+      for (const house of rows) {
+        const div = document.createElement("div");
+        div.className = "counter-item";
+        div.innerHTML = `<span>${house}</span><strong>${counts[house]}</strong>`;
+        counterGrid.appendChild(div);
       }
-    };
-    window.addEventListener("message", captureHandler);
-    window.__preloadedLoader = {
-      iframe,
-      appId,
-      iframeOrigin,
-      messages,
-      stopCapture() {
-        window.removeEventListener("message", captureHandler);
-      }
-    };
-  })();
-})();
-/*!
- * Copyright (C) Microsoft Corporation. All rights reserved.
- */
-</script>
+      counterNote.textContent = "Base SharePoint au 23/11/2026 + ajouts locaux dans ce navigateur.";
+    }
 
-  </body>
+    function renderQuestion() {
+      const item = QUESTIONS[questionIndex];
+      progressEl.textContent = `Question ${questionIndex + 1} / ${QUESTIONS.length}`;
+      questionTextEl.textContent = item.q;
+      optionsEl.innerHTML = "";
+      item.options.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = opt.label;
+        btn.addEventListener("click", () => {
+          score[opt.house] += 1;
+          questionIndex += 1;
+          if (questionIndex >= QUESTIONS.length) finishQuiz();
+          else renderQuestion();
+        });
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function finishQuiz() {
+      const winner = HOUSES.slice().sort((a, b) => score[b] - score[a])[0];
+      const adds = getLocalAdds();
+      adds[winner] += 1;
+      setLocalAdds(adds);
+      winnerEl.textContent = winner;
+      explainEl.textContent = HOUSE_BLURBS[winner];
+      quizCard.classList.add("hidden");
+      resultCard.classList.remove("hidden");
+      renderCounters();
+    }
+
+    function resetQuiz() {
+      for (const h of HOUSES) score[h] = 0;
+      questionIndex = 0;
+      resultCard.classList.add("hidden");
+      intro.classList.add("hidden");
+      quizCard.classList.remove("hidden");
+      renderQuestion();
+    }
+
+    document.getElementById("startBtn").addEventListener("click", resetQuiz);
+    document.getElementById("restartBtn").addEventListener("click", resetQuiz);
+    renderCounters();
+  </script>
+</body>
 </html>
