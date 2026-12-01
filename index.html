@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/managedappsplayer/favicon.svg" />
+    <title>Apps</title>
+    <!--
+      Server-injected config. The production host template replaces the JSON
+      payload between the `__MANAGED_HOST_CONFIG__` comment fences with a real
+      object (cluster category, environment hints, etc.). Default is null so
+      the file stays syntactically valid in dev — `getServerConfig()` treats
+      null/missing as "no config" and callers fall back to client-side stubs.
+
+      The legacy `__MAAF_CONFIG__` fence below is kept for back-compat during the
+      rename rollout: the server injects BOTH, and `getServerConfig()` prefers
+      the new global and falls back to the old. Remove the legacy fence once the
+      server no longer emits it.
+    -->
+    <script>window.__MANAGED_HOST_CONFIG__ = {"clusterCategory":"firstrelease","clusterName":"prdcm301eus","version":"20261121.2"};</script>
+    <script>window.__MAAF_CONFIG__ = {"clusterCategory":"firstrelease","clusterName":"prdcm301eus","version":"20261121.2"};</script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      /*
+        Light/dark is decided here, pre-paint, from the same `prefers-color-scheme`
+        signal that the React `useColorScheme()` hook uses — so the static loading
+        overlay, the body background, and the Fluent-themed error page all agree
+        with no flash. The background matches Fluent's `colorNeutralBackground1`
+        (the surface the error page and app chrome paint); the other values mirror
+        the Copilot Managed Runtime theme in src/theme.ts.
+      */
+      :root {
+        color-scheme: light;
+        --app-loading-bg: #ffffff;
+        --app-loading-fg: #1a1714;
+        --app-loading-text: #635c57;
+        --app-loading-bar-track: #e0dedb;
+        --app-loading-bar-fill: #6e625a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --app-loading-bg: #292929;
+          --app-loading-fg: #e8e0d8;
+          --app-loading-text: #a89e94;
+          --app-loading-bar-track: #524842;
+          --app-loading-bar-fill: #6e625a;
+        }
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--app-loading-bg);
+        color: var(--app-loading-fg);
+      }
+      #app-loading {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        /* Opaque backdrop — the app iframe (#app-container, z-index 0) can paint
+           before the host reports connected: a warm service-worker cache can
+           serve the runtime app early, and on the authoring route the iframe src
+           is set immediately while metadata/connections still load. Without a
+           background the not-yet-ready app bleeds through with the loading text
+           on top. The authoring route additionally dismisses this overlay the
+           moment its frame paints (see AppHostShell `appFrameReady`); this opaque
+           fill covers the runtime route — which has no frame-load signal — and
+           the brief gap before that dismissal. Matches the body / error-page
+           surface so there's no flash between phases. */
+        background: var(--app-loading-bg);
+        z-index: 1;
+      }
+      #app-loading .text {
+        font-size: 16px;
+        color: var(--app-loading-text);
+        margin-bottom: 12px;
+        /* Reserve a line so the bar doesn't shift when the localized text is
+           injected post-React. Empty in the pre-React paint (locale unknown). */
+        min-height: 20px;
+      }
+      #app-loading .bar {
+        width: 220px;
+        height: 2px;
+        background: var(--app-loading-bar-track);
+        border-radius: 1px;
+        overflow: hidden;
+      }
+      #app-loading .bar::after {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        background: var(--app-loading-bar-fill);
+        border-radius: 1px;
+        animation: loading 1.5s ease-in-out infinite;
+      }
+      @keyframes loading {
+        0% { transform: translateX(-100%); }
+        50% { transform: translateX(150%); }
+        100% { transform: translateX(250%); }
+      }
+      #app-loading.hidden {
+        display: none;
+      }
+      /*
+        The app surface. The host runtime appends the app iframe here and renders
+        consent overlays within it (passed as `container` to loadApp). The player
+        owns this element's placement: it sits below the fixed header and the
+        (optional) enforcement banner via the CSS variables those set at
+        runtime — the host itself stays layout-agnostic. Status toasts are an
+        overlay (fixed, drawn over the top of this surface) so they don't shrink
+        it; the enforcement banner deliberately is not, because it can stay up
+        for the whole session and must not cover app content. Defined statically
+        so the preloader (which runs before React) can target it on warm loads.
+      */
+      #app-container {
+        position: fixed;
+        top: calc(var(--managed-apps-header-height, 0px) + var(--managed-apps-banner-height, 0px));
+        left: 0;
+        width: 100%;
+        height: calc(100% - var(--managed-apps-header-height, 0px) - var(--managed-apps-banner-height, 0px));
+        z-index: 0;
+      }
+    </style>
+    <script type="module" crossorigin src="https://preview.content.powerplatform.com/resource/managed-host/player/assets/main-DhCBNl7I.js"></script>
+  </head>
+  <body>
+    <!--
+      Loading indicator — hidden when the app connects. The `.text` is empty for
+      the pre-React paint (locale isn't known yet); `AppLoader` injects the
+      localized string once React owns the overlay.
+    -->
+    <div id="app-loading">
+      <div class="text"></div>
+      <div class="bar"></div>
+    </div>
+
+    <!--
+      React root — owns the fixed header/banner and the rest of the app chrome
+      (error page, toasts, DevCenter overlay). Placed BEFORE #app-container so
+      keyboard focus order follows the visual layout: Tab moves header/banner ->
+      main content, and Shift+Tab reverses it (Bug 38962962). Visual stacking is
+      unaffected because every surface sets an explicit z-index (header 500,
+      #app-loading 1, #app-container 0).
+    -->
+    <div id="app"></div>
+
+    <!-- App surface: the host appends the app iframe + consent overlays here.
+         Defined before the preloader script below so it can target it on warm
+         loads (getElementById('app-container')). -->
+    <div id="app-container"></div>
+
+    <!-- Preloader: compiled from src/preloader.ts -->
+    <script>"use strict";
+(() => {
+  // src/appFrameContract.ts
+  var APP_FRAME_PERMISSIONS = [
+    "geolocation",
+    "microphone",
+    "camera",
+    "fullscreen",
+    "clipboard-write"
+  ];
+  var APP_FRAME_SANDBOX = [
+    "allow-forms",
+    "allow-popups",
+    "allow-popups-to-escape-sandbox",
+    "allow-pointer-lock",
+    "allow-scripts",
+    "allow-same-origin",
+    "allow-modals",
+    "allow-downloads",
+    "allow-top-navigation-to-custom-protocols",
+    "allow-storage-access-by-user-activation"
+  ];
+  function applyAppFrameContract(iframe, appOrigin) {
+    iframe.setAttribute("sandbox", APP_FRAME_SANDBOX.join(" "));
+    iframe.allow = APP_FRAME_PERMISSIONS.map((feature) => `${feature} ${appOrigin}`).join("; ");
+  }
+
+  // src/debug/debugSettingsKeys.ts
+  var DEBUG_PARAM_KEYS = {
+    /**
+     * Latches developer mode on (`?ms_dev=true`, or the bare `?ms_dev`). The
+     * `#ms_dev` hash does the same thing and can be set at any point in the
+     * session — see `useDeveloperMode`.
+     */
+    dev: "ms_dev",
+    useGateway: "ms_useGateway",
+    requireBridge: "ms_requireBridge",
+    bypassCache: "ms_bypassCache",
+    forceSwUpdate: "ms_forceSwUpdate",
+    consoleLog: "ms_consoleLog",
+    verbose: "ms_verbose",
+    gatewayAlias: "ms_gatewayAlias",
+    // Player input key. The player forwards this onto the loader iframe / SW URLs
+    // as the gateway-facing `?version=` param (see useRuntimeHost).
+    version: "ms_version",
+    // Not a URL param: this is the localStorage key for the Cowork bearer token,
+    // which is deliberately kept out of the query string. See debugLocalSettings.ts.
+    coworkToken: "ms_cowork_token"
+  };
+
+  // src/storage/webStorage.ts
+  var PROBE_KEY = "__maaf_storage_probe__";
+  function getNativeStorage(kind) {
+    try {
+      return kind === "local" ? window.localStorage : window.sessionStorage;
+    } catch {
+      return void 0;
+    }
+  }
+  function resolveStorage(kind) {
+    try {
+      const storage = getNativeStorage(kind);
+      if (!storage) return void 0;
+      storage.setItem(PROBE_KEY, "1");
+      storage.removeItem(PROBE_KEY);
+      return storage;
+    } catch {
+      return void 0;
+    }
+  }
+  function createWebStorage(kind) {
+    const storage = resolveStorage(kind);
+    const removeItem = (key, options) => {
+      const target = options?.requirePersistence ? getNativeStorage(kind) : storage;
+      if (options?.requirePersistence && !target) {
+        throw new Error("Persistent browser cache is unavailable.");
+      }
+      try {
+        target?.removeItem(key);
+      } catch {
+        if (options?.requirePersistence) {
+          throw new Error("Persistent browser cache eviction failed.");
+        }
+      }
+    };
+    const getItem = (key) => {
+      try {
+        return storage?.getItem(key) ?? void 0;
+      } catch {
+        return void 0;
+      }
+    };
+    return {
+      available: storage !== void 0,
+      getItem,
+      removeItem,
+      setItem(key, value) {
+        if (!storage) return false;
+        try {
+          storage.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      getJson(key, validate) {
+        const raw = getItem(key);
+        if (raw === void 0) return void 0;
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          removeItem(key);
+          return void 0;
+        }
+        if (validate && !validate(parsed)) {
+          removeItem(key);
+          return void 0;
+        }
+        return parsed;
+      },
+      setJson(key, value) {
+        let serialized;
+        try {
+          serialized = JSON.stringify(value);
+        } catch {
+          return false;
+        }
+        return this.setItem(key, serialized);
+      },
+      removeByPrefix(prefix) {
+        if (!storage) return 0;
+        let removed = 0;
+        try {
+          for (let i = storage.length - 1; i >= 0; i--) {
+            const key = storage.key(i);
+            if (key?.startsWith(prefix)) {
+              storage.removeItem(key);
+              removed++;
+            }
+          }
+        } catch {
+        }
+        return removed;
+      }
+    };
+  }
+  var instances = /* @__PURE__ */ new Map();
+  function getWebStorage(kind) {
+    let instance = instances.get(kind);
+    if (!instance) {
+      instance = createWebStorage(kind);
+      instances.set(kind, instance);
+    }
+    return instance;
+  }
+
+  // src/utils/preloadCache.ts
+  var CacheVersion = 1;
+  var PreloadCacheTtlMs = 7 * 24 * 60 * 60 * 1e3;
+  var MODERN_APP_ROUTE = /^\/apps\/([^/]+)\/?$/;
+  var DEV_APP_ID = "dev";
+  function cacheKey(appId) {
+    return `maaf:preload:${appId}`;
+  }
+  function parsePreloadRoute(pathname) {
+    const match = MODERN_APP_ROUTE.exec(pathname);
+    if (!match) return void 0;
+    const appId = match[1];
+    return appId === DEV_APP_ID ? void 0 : appId;
+  }
+  function readPreloadCache(appId) {
+    const storage = getWebStorage("local");
+    const key = cacheKey(appId);
+    const entry = storage.getJson(
+      key,
+      (value) => typeof value === "object" && value !== null && typeof value.loaderUrl === "string" && value.v === CacheVersion
+    );
+    if (!entry) return void 0;
+    if (!(entry.exp > Date.now())) {
+      storage.removeItem(key);
+      return void 0;
+    }
+    return entry.loaderUrl;
+  }
+
+  // src/utils/searchParams.ts
+  function getParam(search, key) {
+    const exact = search.get(key);
+    if (exact !== null) return exact;
+    const lowerKey = key.toLowerCase();
+    for (const [name, value] of search) {
+      if (name.toLowerCase() === lowerKey) return value;
+    }
+    return null;
+  }
+
+  // src/preloader.ts
+  (function() {
+    const appId = parsePreloadRoute(location.pathname);
+    if (!appId) return;
+    const searchParams = new URLSearchParams(location.search);
+    if (getParam(searchParams, DEBUG_PARAM_KEYS.useGateway) !== null || getParam(searchParams, DEBUG_PARAM_KEYS.bypassCache) !== null || getParam(searchParams, DEBUG_PARAM_KEYS.version) !== null) {
+      return;
+    }
+    const loaderUrl = readPreloadCache(appId);
+    if (!loaderUrl) return;
+    const iframeOrigin = new URL(loaderUrl).origin;
+    const stale = document.querySelectorAll("iframe[data-maaf-loader]");
+    for (let i = 0; i < stale.length; i++) stale[i].remove();
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("data-maaf-loader", "");
+    applyAppFrameContract(iframe, iframeOrigin);
+    iframe.src = loaderUrl;
+    iframe.title = `App: ${appId}`;
+    iframe.style.cssText = "position:absolute;top:0;left:0;width:100%;height:100%;border:none;";
+    (document.getElementById("app-container") || document.body).appendChild(iframe);
+    const messages = [];
+    const captureHandler = (event) => {
+      if (event.origin === iframeOrigin) {
+        messages.push(event);
+      }
+    };
+    window.addEventListener("message", captureHandler);
+    window.__preloadedLoader = {
+      iframe,
+      appId,
+      iframeOrigin,
+      messages,
+      stopCapture() {
+        window.removeEventListener("message", captureHandler);
+      }
+    };
+  })();
+})();
+/*!
+ * Copyright (C) Microsoft Corporation. All rights reserved.
+ */
+</script>
+
+  </body>
+</html>
