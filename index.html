@@ -3,251 +3,474 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Winter Live - Choixpeau Quiz</title>
-  <script>
-    (() => {
-      const param = new URLSearchParams(window.location.search).get("scoutTheme");
-      const theme =
-        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      document.documentElement.setAttribute("data-theme", theme);
-    })();
-  </script>
+  <title>Winter Live Choixpeau Quiz</title>
   <style>
     :root {
-      color-scheme: light;
-      --cp-bg: #f7f4ef;
-      --cp-bg-elevated: #fcfbf8;
-      --cp-surface: #ffffff;
-      --cp-surface-soft: #f5f5f5;
-      --cp-border: #dedede;
-      --cp-border-strong: #919191;
-      --cp-text: #242424;
-      --cp-text-muted: #5c5c5c;
-      --cp-text-soft: #6f6f6f;
-      --cp-accent: #b11f4b;
-      --cp-accent-hover: #9a1a41;
-      --cp-accent-soft: rgba(177, 31, 75, 0.08);
-      --cp-accent-fg: #ffffff;
-      --cp-success: #16a34a;
-      --cp-danger: #dc2626;
-      --cp-warning: #f59e0b;
-      --cp-link: #0078d4;
-      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
-      --cp-overlay: rgba(255, 255, 255, 0.8);
-      --cp-panel: rgba(255, 255, 255, 0.86);
-      --cp-panel-strong: rgba(255, 255, 255, 0.96);
-      --cp-sheen: rgba(255, 255, 255, 0.55);
-      --cp-highlight: rgba(177, 31, 75, 0.12);
-      --cp-card-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
-    }
-    html[data-theme="dark"] {
-      color-scheme: dark;
-      --cp-bg: #3d3b3a;
-      --cp-bg-elevated: #343231;
-      --cp-surface: #292929;
-      --cp-surface-soft: #2e2e2e;
-      --cp-border: #474747;
-      --cp-border-strong: #5f5f5f;
-      --cp-text: #dedede;
-      --cp-text-muted: #919191;
-      --cp-text-soft: #b0b0b0;
-      --cp-accent: #fd8ea1;
-      --cp-accent-hover: #fb7b91;
-      --cp-accent-soft: rgba(253, 142, 161, 0.14);
-      --cp-accent-fg: #1a1a1a;
-      --cp-success: #4ade80;
-      --cp-danger: #f87171;
-      --cp-warning: #fbbf24;
-      --cp-link: #4da6ff;
-      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
-      --cp-overlay: rgba(41, 41, 41, 0.88);
-      --cp-panel: rgba(41, 41, 41, 0.72);
-      --cp-panel-strong: rgba(41, 41, 41, 0.96);
-      --cp-sheen: rgba(255, 255, 255, 0.04);
-      --cp-highlight: rgba(253, 142, 161, 0.12);
-      --cp-card-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
+      --bg-900: #050814;
+      --bg-800: #070b18;
+      --overlay-1: rgba(5, 8, 20, 0.55);
+      --overlay-2: rgba(5, 8, 20, 0.85);
+      --gold-100: #f6ead2;
+      --gold-200: #f6dfa8;
+      --gold-300: #e8c27a;
+      --text-soft: #f3ebdd;
+      --chip-bg: rgba(0, 0, 0, 0.55);
+      --chip-bg-hover: rgba(0, 0, 0, 0.7);
     }
 
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      background: var(--cp-bg);
-      color: var(--cp-text);
+      min-height: 100vh;
       font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
-      line-height: 1.4;
+      color: var(--text-soft);
+      background: var(--bg-800);
+      overflow-x: hidden;
     }
-    .wrap {
-      max-width: 860px;
+
+    .page {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+    }
+
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(ellipse at center, var(--overlay-1) 0%, var(--overlay-2) 70%),
+        linear-gradient(to top, var(--bg-900), transparent 40%),
+        url("https://apps-da782e732d19424eafca50b883977eb7.pp.us-il301.gateway.prod.island.powerplatformusercontent.com/assets/fond-chateau-3iFH3Kzs.webp") center top / cover no-repeat,
+        linear-gradient(180deg, #0b1329, #050814);
+    }
+
+    .content {
+      width: min(1120px, 100%);
       margin: 0 auto;
-      padding: 24px 16px 40px;
-    }
-    .card {
-      background: var(--cp-surface);
-      border: 1px solid var(--cp-border);
-      border-radius: 16px;
-      box-shadow: var(--cp-card-shadow);
       padding: 24px;
-      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
     }
-    h1 { margin: 0 0 8px; font-size: 30px; }
-    .muted { color: var(--cp-text-muted); margin: 0 0 20px; }
-    .small { color: var(--cp-text-soft); font-size: 13px; }
-    .question { font-size: 22px; margin: 0 0 12px; }
-    .options { display: grid; gap: 8px; }
+
+    .topbar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      color: var(--gold-300);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+    }
+
+    .halo-outer,
+    .halo-inner {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 999px;
+      pointer-events: none;
+      border: 1px solid rgba(232, 194, 122, 0.38);
+      z-index: -1;
+    }
+
+    .halo-outer { width: 18rem; height: 18rem; }
+    .halo-inner {
+      width: 11rem;
+      height: 11rem;
+      border-color: rgba(232, 194, 122, 0.2);
+    }
+
+    .screen {
+      display: none;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 24px 40px;
+    }
+    .screen.active { display: flex; flex-direction: column; }
+
+    .headline {
+      margin: 8px 0 12px;
+      color: var(--gold-300);
+      font-size: clamp(42px, 7vw, 64px);
+      font-weight: 400;
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+
+    .subtitle {
+      margin: 0 0 28px;
+      max-width: 580px;
+      font-size: 17px;
+      line-height: 1.6;
+      color: var(--text-soft);
+    }
+
+    .progress {
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--gold-300);
+      font-size: 12px;
+    }
+
+    .options {
+      width: min(740px, 100%);
+      display: grid;
+      gap: 12px;
+    }
+
     button {
-      width: 100%;
-      text-align: left;
-      border: 1px solid var(--cp-border);
-      border-radius: 0.625rem;
-      background: var(--cp-surface);
-      color: var(--cp-text);
-      padding: 12px;
+      border: none;
+      font: inherit;
+      color: inherit;
+      background: none;
       cursor: pointer;
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid var(--gold-300);
+      background: rgba(0, 0, 0, 0.5);
+      color: var(--gold-200);
+      padding: 12px 32px;
+      font-size: 18px;
+      box-shadow: 0 0 24px rgba(232, 194, 122, 0.25);
+      backdrop-filter: blur(2px);
+      transition: 150ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--gold-300);
+      color: #1a1206;
+    }
+
+    .btn-option {
+      min-height: 56px;
+      border-radius: 8px;
+      border: 1px solid rgba(232, 194, 122, 0.6);
+      background: var(--chip-bg);
+      color: var(--text-soft);
+      text-align: left;
+      padding: 14px 20px;
+      font-size: 16px;
+      line-height: 1.35;
+      transition: 120ms ease;
+    }
+
+    .btn-option:hover {
+      border-color: var(--gold-300);
+      background: var(--chip-bg-hover);
+    }
+
+    .result-tag {
+      font-size: 19px;
+      margin: 0;
+    }
+
+    .result-house {
+      margin: 10px 0 12px;
+      color: var(--gold-300);
+      font-size: clamp(48px, 9vw, 82px);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-weight: 400;
+    }
+
+    .result-claim {
+      color: var(--gold-200);
+      margin-bottom: 8px;
+      font-size: 20px;
+    }
+
+    .result-copy {
+      max-width: 720px;
+      margin: 0 auto 22px;
+      color: var(--text-soft);
+      line-height: 1.6;
       font-size: 16px;
     }
-    button:hover { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
-    .primary {
-      background: var(--cp-accent);
-      color: var(--cp-accent-fg);
-      border-color: var(--cp-accent);
-      text-align: center;
-      font-weight: 600;
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: min(420px, 100%);
     }
-    .primary:hover { background: var(--cp-accent-hover); border-color: var(--cp-accent-hover); }
+
+    .btn-linkish {
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgba(232, 194, 122, 0.35);
+      color: var(--text-soft);
+      background: rgba(0, 0, 0, 0.35);
+      padding: 10px 14px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .btn-linkish:hover { border-color: var(--gold-300); }
+
+    .houses-grid {
+      margin-top: 22px;
+      width: min(980px, 100%);
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    }
+
+    .house-card {
+      border: 1px solid rgba(232, 194, 122, 0.45);
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: left;
+    }
+
+    .house-card h3 {
+      margin: 0 0 6px;
+      color: var(--gold-300);
+      font-size: 20px;
+      font-weight: 500;
+    }
+
+    .house-card p {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--gold-200);
+    }
+
+    .house-card small {
+      color: var(--text-soft);
+      line-height: 1.5;
+      display: block;
+    }
+
+    .counter-wrap {
+      width: min(980px, 100%);
+      margin-top: 14px;
+      border: 1px solid rgba(232, 194, 122, 0.4);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.38);
+      padding: 14px;
+      text-align: left;
+    }
+
+    .counter-wrap h4 {
+      margin: 0 0 10px;
+      color: var(--gold-300);
+      font-size: 16px;
+      font-weight: 500;
+    }
+
     .counter-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 8px;
     }
+
     .counter-item {
-      border: 1px solid var(--cp-border);
-      border-radius: 0.625rem;
-      padding: 10px 12px;
-      background: var(--cp-surface-soft);
+      border: 1px solid rgba(232, 194, 122, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: rgba(0, 0, 0, 0.35);
     }
-    .counter-item strong { font-size: 20px; display: block; margin-top: 2px; }
-    .pill {
-      display: inline-block;
-      margin-top: 4px;
-      border: 1px solid var(--cp-border);
-      border-radius: 999px;
-      padding: 6px 12px;
+
+    .counter-item span {
       font-size: 13px;
-      background: var(--cp-surface-soft);
+      color: var(--gold-200);
+      display: block;
     }
-    a { color: var(--cp-link); }
-    .hidden { display: none; }
+
+    .counter-item strong {
+      margin-top: 4px;
+      display: block;
+      color: var(--text-soft);
+      font-size: 22px;
+      line-height: 1;
+      font-weight: 600;
+    }
+
+    .counter-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(243, 235, 221, 0.82);
+    }
+
+    @media (max-width: 640px) {
+      .content { padding: 16px; }
+      .screen { padding: 14px 8px 28px; }
+      .subtitle { font-size: 15px; }
+      .result-copy { font-size: 15px; }
+    }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="card" id="intro">
-      <h1>Winter Live - Choixpeau Quiz</h1>
-      <p class="muted">Version migrée en HTML simple (GitHub Pages).</p>
-      <p>Réponds aux questions et découvre ta maison : <strong>hippogriffe</strong>, <strong>centaure</strong>, <strong>chouette</strong> ou <strong>licorne</strong>.</p>
-      <button class="primary" id="startBtn" type="button">Commencer le quiz</button>
-      <p class="small" style="margin-top: 10px;">Migration v1: le quiz est autonome. Le compteur SharePoint reste consultable via le lien ci-dessous.</p>
-    </section>
+  <div class="page">
+    <div class="bg"></div>
+    <div class="content">
+      <div class="topbar">Winter Live 2026</div>
 
-    <section class="card hidden" id="quizCard">
-      <p class="small" id="progress"></p>
-      <h2 class="question" id="questionText"></h2>
-      <div class="options" id="options"></div>
-    </section>
+      <section id="screen-intro" class="screen active" aria-label="Quelle est votre maison ?">
+        <div class="halo-outer"></div>
+        <div class="halo-inner"></div>
+        <h1 class="headline">Quelle est votre maison&nbsp;?</h1>
+        <p class="subtitle">Six questions, quatre maisons, une seule vous ressemble.</p>
+        <button id="startBtn" class="btn-primary" type="button">Découvrir ma maison</button>
+      </section>
 
-    <section class="card hidden" id="resultCard">
-      <h2 style="margin-top: 0;">Ton résultat</h2>
-      <p class="small">Le Choixpeau t'envoie dans la maison :</p>
-      <p style="font-size: 30px; margin: 0;"><strong id="winner"></strong></p>
-      <span class="pill" id="explain"></span>
-      <div style="margin-top: 16px; display: grid; gap: 8px;">
-        <button class="primary" type="button" id="restartBtn">Recommencer</button>
-        <a id="sharepointLink" href="https://microsofteur.sharepoint.com/teams/Communicationinterne349/Lists/resultatsmaisons0b5b70" target="_blank" rel="noopener noreferrer">Ouvrir la liste SharePoint du compteur</a>
-      </div>
-    </section>
+      <section id="screen-quiz" class="screen" aria-label="Le quiz">
+        <p class="progress" id="progress"></p>
+        <h1 class="headline" id="question"></h1>
+        <div class="options" id="options"></div>
+      </section>
 
-    <section class="card">
-      <h2 style="margin-top: 0;">Compteur des maisons</h2>
-      <div class="counter-grid" id="counterGrid"></div>
-      <p class="small" id="counterNote"></p>
-    </section>
-  </main>
+      <section id="screen-result" class="screen" aria-label="Votre maison">
+        <p class="result-tag">Votre maison</p>
+        <h1 class="result-house" id="resultHouse"></h1>
+        <p class="result-claim" id="resultClaim"></p>
+        <p class="result-copy" id="resultCopy"></p>
+
+        <div class="actions">
+          <button id="showHousesBtn" class="btn-primary" type="button">Voir les quatre maisons</button>
+          <button id="restartBtn" class="btn-linkish" type="button">Refaire le quiz</button>
+          <a class="btn-linkish" target="_blank" rel="noopener noreferrer" href="https://microsofteur.sharepoint.com/teams/Communicationinterne349/Lists/resultatsmaisons0b5b70">Ouvrir la liste SharePoint du compteur</a>
+        </div>
+
+        <div id="housesPanel" style="display:none; width:100%;">
+          <div class="houses-grid" id="housesGrid"></div>
+          <div class="counter-wrap">
+            <h4>Compteur des maisons</h4>
+            <div class="counter-grid" id="counterGrid"></div>
+            <div class="counter-note">Base SharePoint au 23/11/2026 + ajouts locaux sur ce navigateur.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <script>
     const HOUSES = ["hippogriffe", "centaure", "chouette", "licorne"];
-    const SHAREPOINT_BASELINE = {
-      hippogriffe: 1,
-      centaure: 3,
-      chouette: 3,
-      licorne: 0
+    const SHAREPOINT_BASELINE = { hippogriffe: 1, centaure: 3, chouette: 3, licorne: 0 };
+    const HOUSE_DATA = {
+      hippogriffe: {
+        claim: "Growth mindset",
+        motto: "« Oser, apprendre, s'élever »",
+        text: "Fiers et audacieux, les Hippogriffes osent essayer, apprennent de chaque essai et se relèvent plus forts."
+      },
+      centaure: {
+        claim: "Vision stratégique",
+        motto: "« Lire plus loin que l'horizon »",
+        text: "Les Centaures relient signaux faibles, données et intuition pour transformer la complexité en cap clair."
+      },
+      chouette: {
+        claim: "Intelligence collective",
+        motto: "« Éclairer, relier, transmettre »",
+        text: "Les Chouettes font circuler les idées, facilitent les décisions et donnent à chacun l'envie de contribuer."
+      },
+      licorne: {
+        claim: "Créativité pragmatique",
+        motto: "« Imaginer, incarner, embarquer »",
+        text: "Les Licornes ouvrent des possibles nouveaux et transforment l'inspiration en expériences concrètes."
+      }
     };
-    const HOUSE_BLURBS = {
-      hippogriffe: "Esprit d'initiative, panache et pragmatisme.",
-      centaure: "Vision stratégique, curiosité et finesse d'analyse.",
-      chouette: "Sagesse, fiabilité et sens de la transmission.",
-      licorne: "Créativité, empathie et audace positive."
-    };
+
     const QUESTIONS = [
       {
-        q: "Dans un projet urgent, ton premier réflexe ?",
+        q: "Lundi, 9h. Votre premier réflexe ?",
         options: [
-          { label: "Je pars en éclaireur pour débloquer vite.", house: "hippogriffe" },
-          { label: "Je cadre les enjeux et les priorités.", house: "centaure" },
-          { label: "Je sécurise le plan et les risques.", house: "chouette" },
-          { label: "Je propose un angle original qui embarque tout le monde.", house: "licorne" }
+          { t: "Tester la nouveauté Copilot sortie la veille", h: "hippogriffe" },
+          { t: "Appeler un client", h: "centaure" },
+          { t: "Proposer un café à l'équipe", h: "chouette" },
+          { t: "Reprendre sous un nouvel angle le dossier qui a coincé vendredi", h: "licorne" }
         ]
       },
       {
-        q: "En réunion, tu es surtout...",
+        q: "Votre réunion idéale ?",
         options: [
-          { label: "Le moteur qui fait avancer les décisions.", house: "hippogriffe" },
-          { label: "La boussole qui relie vision et exécution.", house: "centaure" },
-          { label: "La mémoire du groupe et la voix du bon sens.", house: "chouette" },
-          { label: "L'étincelle qui ouvre de nouvelles pistes.", house: "licorne" }
+          { t: "Un brainstorm sans tabou", h: "licorne" },
+          { t: "La démo d'un outil inédit", h: "hippogriffe" },
+          { t: "Un atelier avec toutes les équipes autour de la table", h: "chouette" },
+          { t: "Un comité client qui se conclut par un « oui »", h: "centaure" }
         ]
       },
       {
-        q: "Ton super-pouvoir préféré ?",
+        q: "Un projet ne se passe pas comme prévu…",
         options: [
-          { label: "Garder mon sang-froid dans l'action.", house: "hippogriffe" },
-          { label: "Voir les tendances avant les autres.", house: "centaure" },
-          { label: "Structurer un sujet complexe simplement.", house: "chouette" },
-          { label: "Transformer une contrainte en idée forte.", house: "licorne" }
+          { t: "« On a appris quelque chose, on recommence »", h: "hippogriffe" },
+          { t: "« Analysons les données »", h: "centaure" },
+          { t: "« Qui a besoin d'un coup de main ? »", h: "chouette" },
+          { t: "« Quel est le plan B pour livrer quand même ? »", h: "licorne" }
         ]
       },
       {
-        q: "Le format qui te ressemble le plus ?",
+        q: "Votre super-pouvoir dans Teams ?",
         options: [
-          { label: "Un plan d'attaque concret.", house: "hippogriffe" },
-          { label: "Une note d'orientation claire.", house: "centaure" },
-          { label: "Un guide pratique fiable.", house: "chouette" },
-          { label: "Un storytelling qui inspire.", house: "licorne" }
+          { t: "Le GIF parfait au bon moment", h: "chouette" },
+          { t: "Le prompt Copilot qui fait gagner 2 heures", h: "hippogriffe" },
+          { t: "Le message qui débloque un deal", h: "centaure" },
+          { t: "Oser poser LA question que personne n'ose poser", h: "licorne" }
         ]
       },
       {
-        q: "Quand il faut arbitrer, tu privilégies...",
+        q: "Votre objet magique de bureau ?",
         options: [
-          { label: "L'impact immédiat.", house: "hippogriffe" },
-          { label: "La cohérence long terme.", house: "centaure" },
-          { label: "La robustesse de la solution.", house: "chouette" },
-          { label: "L'adhésion collective.", house: "licorne" }
+          { t: "Une to-do millimétrée", h: "centaure" },
+          { t: "Un carnet rempli d'idées folles", h: "licorne" },
+          { t: "Un post-it « test & learn »", h: "hippogriffe" },
+          { t: "Une liste de contacts prête à activer", h: "chouette" }
+        ]
+      },
+      {
+        q: "Pour FY27, vous emportez…",
+        options: [
+          { t: "Une ambition qui fait grandir tout le monde", h: "chouette" },
+          { t: "Un pari audacieux à tenter dès demain", h: "hippogriffe" },
+          { t: "Une boussole stratégique très nette", h: "centaure" },
+          { t: "Une narration capable d'embarquer l'entreprise", h: "licorne" }
         ]
       }
     ];
 
     const score = { hippogriffe: 0, centaure: 0, chouette: 0, licorne: 0 };
-    let questionIndex = 0;
+    let idx = 0;
 
-    const intro = document.getElementById("intro");
-    const quizCard = document.getElementById("quizCard");
-    const resultCard = document.getElementById("resultCard");
+    const intro = document.getElementById("screen-intro");
+    const quiz = document.getElementById("screen-quiz");
+    const result = document.getElementById("screen-result");
     const progressEl = document.getElementById("progress");
-    const questionTextEl = document.getElementById("questionText");
+    const questionEl = document.getElementById("question");
     const optionsEl = document.getElementById("options");
-    const winnerEl = document.getElementById("winner");
-    const explainEl = document.getElementById("explain");
+    const resultHouseEl = document.getElementById("resultHouse");
+    const resultClaimEl = document.getElementById("resultClaim");
+    const resultCopyEl = document.getElementById("resultCopy");
+    const housesPanel = document.getElementById("housesPanel");
+    const housesGrid = document.getElementById("housesGrid");
     const counterGrid = document.getElementById("counterGrid");
-    const counterNote = document.getElementById("counterNote");
+
+    function showScreen(name) {
+      intro.classList.remove("active");
+      quiz.classList.remove("active");
+      result.classList.remove("active");
+      if (name === "intro") intro.classList.add("active");
+      if (name === "quiz") quiz.classList.add("active");
+      if (name === "result") result.classList.add("active");
+    }
 
     function getLocalAdds() {
       try {
@@ -266,7 +489,7 @@
       localStorage.setItem("wl-choixpeau-counts", JSON.stringify(adds));
     }
 
-    function getMergedCounts() {
+    function mergedCounts() {
       const adds = getLocalAdds();
       const out = {};
       for (const h of HOUSES) out[h] = SHAREPOINT_BASELINE[h] + adds[h];
@@ -274,61 +497,81 @@
     }
 
     function renderCounters() {
-      const counts = getMergedCounts();
-      const rows = [...HOUSES].sort((a, b) => counts[b] - counts[a]);
+      const counts = mergedCounts();
+      const sorted = [...HOUSES].sort((a, b) => counts[b] - counts[a]);
       counterGrid.innerHTML = "";
-      for (const house of rows) {
-        const div = document.createElement("div");
-        div.className = "counter-item";
-        div.innerHTML = `<span>${house}</span><strong>${counts[house]}</strong>`;
-        counterGrid.appendChild(div);
+      for (const h of sorted) {
+        const card = document.createElement("div");
+        card.className = "counter-item";
+        card.innerHTML = `<span>${h}</span><strong>${counts[h]}</strong>`;
+        counterGrid.appendChild(card);
       }
-      counterNote.textContent = "Base SharePoint au 23/11/2026 + ajouts locaux dans ce navigateur.";
+    }
+
+    function renderHousesPanel() {
+      housesGrid.innerHTML = "";
+      for (const h of HOUSES) {
+        const d = HOUSE_DATA[h];
+        const article = document.createElement("article");
+        article.className = "house-card";
+        article.innerHTML = `
+          <h3>${h}</h3>
+          <p>${d.claim} · ${d.motto}</p>
+          <small>${d.text}</small>
+        `;
+        housesGrid.appendChild(article);
+      }
+      renderCounters();
     }
 
     function renderQuestion() {
-      const item = QUESTIONS[questionIndex];
-      progressEl.textContent = `Question ${questionIndex + 1} / ${QUESTIONS.length}`;
-      questionTextEl.textContent = item.q;
+      const q = QUESTIONS[idx];
+      progressEl.textContent = `Question ${idx + 1} / ${QUESTIONS.length}`;
+      questionEl.textContent = q.q;
       optionsEl.innerHTML = "";
-      item.options.forEach((opt) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = opt.label;
-        btn.addEventListener("click", () => {
-          score[opt.house] += 1;
-          questionIndex += 1;
-          if (questionIndex >= QUESTIONS.length) finishQuiz();
+      q.options.forEach((opt) => {
+        const b = document.createElement("button");
+        b.className = "btn-option";
+        b.type = "button";
+        b.textContent = opt.t;
+        b.addEventListener("click", () => {
+          score[opt.h] += 1;
+          idx += 1;
+          if (idx >= QUESTIONS.length) finishQuiz();
           else renderQuestion();
         });
-        optionsEl.appendChild(btn);
+        optionsEl.appendChild(b);
       });
     }
 
     function finishQuiz() {
       const winner = HOUSES.slice().sort((a, b) => score[b] - score[a])[0];
-      const adds = getLocalAdds();
-      adds[winner] += 1;
-      setLocalAdds(adds);
-      winnerEl.textContent = winner;
-      explainEl.textContent = HOUSE_BLURBS[winner];
-      quizCard.classList.add("hidden");
-      resultCard.classList.remove("hidden");
-      renderCounters();
+      const localAdds = getLocalAdds();
+      localAdds[winner] += 1;
+      setLocalAdds(localAdds);
+
+      const meta = HOUSE_DATA[winner];
+      resultHouseEl.textContent = winner;
+      resultClaimEl.textContent = `${meta.claim} · ${meta.motto}`;
+      resultCopyEl.textContent = meta.text;
+      renderHousesPanel();
+      showScreen("result");
     }
 
     function resetQuiz() {
       for (const h of HOUSES) score[h] = 0;
-      questionIndex = 0;
-      resultCard.classList.add("hidden");
-      intro.classList.add("hidden");
-      quizCard.classList.remove("hidden");
+      idx = 0;
+      housesPanel.style.display = "none";
+      showScreen("quiz");
       renderQuestion();
     }
 
     document.getElementById("startBtn").addEventListener("click", resetQuiz);
     document.getElementById("restartBtn").addEventListener("click", resetQuiz);
-    renderCounters();
+    document.getElementById("showHousesBtn").addEventListener("click", () => {
+      housesPanel.style.display = "block";
+      renderHousesPanel();
+    });
   </script>
 </body>
 </html>
